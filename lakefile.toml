@@ -1,0 +1,7 @@
+name = "periodic-cover"
+version = "0.1.0"
+defaultTargets = ["Universal"]
+
+[[lean_lib]]
+name = "Universal"
+roots = ["Words", "Period", "Euler", "Graph", "Tour", "Chain", "Main"]
