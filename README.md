@@ -53,7 +53,7 @@ The Python traversal takes $O(m)$ time and $O(m)$ auxiliary words for $m$ output
 
 The [earlier Left to Solve statement](https://github.com/lefttosolve2/open-math-agents/blob/506410e2f8936d61d89a4e7861223de6ecbe46af/statements/mo-455218.lean) checks only widths 1–3 of a fixed example. This proof treats **all** positive widths. [PR #277357](https://github.com/lefttosolve2/open-math-agents/pull/277357) proposes the all-width statement and proof; [PR #278157](https://github.com/lefttosolve2/open-math-agents/pull/278157) isolates the statement correction for review. The [project entry](https://lefttosolve.com/p/mo-455218) tracks the catalogue separately from this standalone proof.
 
-Evyavan Choudhary directed the investigation and provided mathematical guidance. AI agents assisted with the construction, proof development, Lean formalization and implementation.
+ChatGPT was used in the development of this research.
 
 <details>
 <summary>Guide to the Lean modules</summary>
