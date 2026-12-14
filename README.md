@@ -1,45 +1,62 @@
-# Universal binary test-pattern generation
+# One binary test stream for every word length
 
-One binary stream covers every width. For every positive integer **n**, each of the **2ⁿ** binary words of length **n** occurs as a contiguous window within the first **2ⁿ⁺¹** bits. No wraparound is needed. The generator takes no maximum width as a design parameter.
+**Evyavan Choudhary** · Electrical engineering student, Georgia Institute of Technology
 
-This repository gives a constructive answer to [MathOverflow 455218](https://mathoverflow.net/questions/455218). The proof checks the unbounded question. The [Left to Solve entry](https://lefttosolve.com/p/mo-455218) flags an earlier formalization that tests only widths 1 through 3. This project is independent of that formalization and has not been reviewed or accepted there.
+[Lean theorem](Main.lean) · [Construction and proof](PROOF.md) · [Python generator](stream.py) · [MathOverflow 455218](https://mathoverflow.net/questions/455218)
 
-## Run the verification
+A serial test pattern usually targets a particular register width. Can one stream exercise every input of **every** width, without knowing the largest width in advance? This project gives a constructive answer to the question posed by *lyrically wicked* on MathOverflow.
 
-Use Lean 4.36.0 with Lake. The project imports only the Lean standard library and local modules. With elan installed, the toolchain file selects the version.
+## Result
+
+There is one infinite binary stream $B$ such that, for every $n \geq 1$, **all $2^n$ words of length $n$ occur in the first $2^{n+1}$ bits**. The windows are contiguous and do not wrap around. No prefix of length $2^d$ is a cyclic de Bruijn sequence of order $d \geq 1$, so the stream cannot start with a concatenation of such blocks in any order.
+
+The first 14 bits already illustrate the idea:
+
+```text
+11100011111010
+```
+
+Slide a three-bit window across this prefix. The first occurrences, in order, are `111`, `110`, `100`, `000`, `001`, `011`, `101` and `010`. All eight words appear before the 16-bit deadline. In a shift register this gives exhaustive **input coverage** after the first full window is available. Fault detection still depends on the circuit and its response checker.
+
+## How the construction works
+
+At width $n$, each word is an edge from its first $n-1$ bits to its last $n-1$ bits. An Euler tour spells the edge labels one bit at a time. The question is how to pass from one width to the next without spending too many bits.
+
+1. **Reserve three words.** Remove the cycle traced by the three phases of `001001…`. At even widths, duplicate the all-ones loop. The resulting graph is still balanced and admits a closed Euler tour from the chosen suffix.
+2. **Share one bridge across two widths.** After the tour, extend the periodic suffix by four bits at even widths and one at odd widths. At width 4 the bridge `0100100` contains the three omitted four-bit words *and* the three needed at width 5.
+3. **Count lengths and ones.** Even stages end at $2^{n+1}$ bits, odd stages from width 3 onward at $2^{n+1}-2$. Every prefix of length $2^d$ for $d \geq 1$ has more ones than zeros. A cyclic de Bruijn block of that order would have equal counts.
+
+The [proof note](PROOF.md) gives the connectivity argument, the stage invariant and the cost analysis. The exclusion concerns a first complete cyclic block, not de Bruijn words embedded later in the stream.
+
+## Verification and computation
+
+[`Cover.certified`](Main.lean) proves that `Cover.generate m` returns the first $m$ bits of one fixed stream, that the coverage bound holds for every positive width, and that no first block of the specified kind exists. In the code, `DeBruijn k` denotes order $k+1$. Both `Cover.certified` and `Cover.result` use only `propext`, `Classical.choice` and `Quot.sound` in the axiom audit.
+
+From the repository root with [elan](https://github.com/leanprover/elan) installed, [`lean-toolchain`](lean-toolchain) selects **Lean 4.36.0**. Only the Lean standard library and local modules are needed.
 
 ```sh
 lake build
 lake env lean Main.lean
 lake env lean --run Demo.lean 64
+```
+
+For larger samples, use **Python 3.10+** with no third-party packages:
+
+```sh
 python -m unittest -v
 python stream.py 64
 ```
 
-The Lean demo prints the axiom audit and then the generated bits. The last two commands use Python 3.10 or later with no third-party packages. The two implementations choose different Euler tours, so compare coverage and prefix consistency instead of exact strings.
+The Python traversal takes $O(m)$ time and $O(m)$ auxiliary words for $m$ output bits on a word RAM. The list-based Lean implementation has a conservative polynomial bound. These are analytical bounds for prefix generation, not Lean-verified runtime or random-access guarantees. The [Python tests](test_stream.py) check coverage through width 17. The two programs can choose different Euler tours, so compare their coverage and prefix consistency rather than their exact strings.
 
-## What the proof establishes
+## Submission and contributions
 
-[Main.lean](Main.lean) contains the top-level theorem `Cover.certified`. Its three conclusions apply to the executable function `Cover.generate`.
+The [earlier Left to Solve statement](https://github.com/lefttosolve2/open-math-agents/blob/506410e2f8936d61d89a4e7861223de6ecbe46af/statements/mo-455218.lean) checks only widths 1–3 of a fixed example. This proof treats **all** positive widths. [PR #277357](https://github.com/lefttosolve2/open-math-agents/pull/277357) proposes the all-width statement and proof; [PR #278157](https://github.com/lefttosolve2/open-math-agents/pull/278157) isolates the statement correction for review. The [project entry](https://lefttosolve.com/p/mo-455218) tracks the catalogue separately from this standalone proof.
 
-1. Every length request returns a prefix of the same infinite stream.
-2. Every positive width meets the deadline, with ordinary contiguous list infixes.
-3. No initial block of length 2ᵈ is a cyclic binary de Bruijn sequence of order d for any d ≥ 1. Consequently the stream cannot begin a concatenation of such blocks in any order.
+Evyavan Choudhary directed the investigation and provided mathematical guidance. AI agents assisted with the construction, proof development, Lean formalization and implementation.
 
-The third conclusion uses the cyclic convention in the question's example. In the Lean predicate `DeBruijn k`, the order is **k + 1**. The proof establishes a strict excess of ones at every positive-order power-of-two prefix. It does not rule out de Bruijn words inside the stream or claim to exclude every imaginable way of transforming them.
-
-The axiom audit of `Cover.certified` and `Cover.result` reports only `propext`, `Classical.choice` and `Quot.sound`. The generator itself is executable, with explicit choices of edges. The [proof note](PROOF.md) gives the algorithm and its cost. Runtime bounds and Python correctness are outside the Lean theorem.
-
-## Two implementations
-
-| Implementation | Use | Evidence |
-|---|---|---|
-| Lean, `Cover.generate m` | Reproducible proof and small examples | Kernel-checked functional correctness for all lengths |
-| Python, `stream.prefix(m)` | Larger experiments | Same construction with stack-based traversal, independently tested through width 17 |
-
-A serial source feeding an n-bit shift register gives all possible n-bit input values by the stated deadline when sampled after the first n bits. This is input-pattern coverage. Actual fault coverage, silicon area, power, and speed depend on the circuit and test setup. No hardware measurements are claimed.
-
-## Source map
+<details>
+<summary>Guide to the Lean modules</summary>
 
 | File | Role |
 |---|---|
@@ -51,5 +68,5 @@ A serial source feeding an n-bit shift register gives all possible n-bit input v
 | [Chain.lean](Chain.lean) | Stage invariant and the alternating deadlines |
 | [Main.lean](Main.lean) | Infinite stream, finite generator and the final theorems |
 | [Demo.lean](Demo.lean) | Axiom checks and command-line example |
-| [stream.py](stream.py) and [test_stream.py](test_stream.py) | Fast generator and independent tests |
 
+</details>
